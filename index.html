@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hamviro - Community Chat</title>
+    <!-- Google Fonts for Clean Look -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            background-color: #f0f4f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* Container & Theme (Blue Brand) */
+        .chat-container {
+            width: 100%;
+            max-width: 450px;
+            height: 90vh;
+            background: #ffffff;
+            box-shadow: 0px 8px 24px rgba(0, 0, 0, 0.1);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header (Hamviro Blue Style) */
+        .chat-header {
+            background: #0078FF; /* Hamviro Blue */
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-size: 1.2rem;
+            font-weight: 600;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        /* Screen Switcher */
+        .screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            padding: 20px;
+            justify-content: center;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* Form Inputs */
+        input {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 1px solid #ccd9e8;
+            border-radius: 8px;
+            outline: none;
+            font-size: 1rem;
+        }
+
+        input:focus {
+            border-color: #0078FF;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #0078FF;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        /* Chat Messages Area */
+        #chat-screen {
+            padding: 0;
+            justify-content: space-between;
+        }
+
+        .messages-area {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            background: #f7f9fc;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* Message Bubbles (WhatsApp Style but Blue) */
+        .msg {
+            max-width: 75%;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            word-wrap: break-word;
+        }
+
+        .msg.sent {
+            background: #0078FF;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 2px;
+        }
+
+        .msg.received {
+            background: #e1e9f5;
+            color: #333;
+            align-self: flex-start;
+            border-bottom-left-radius: 2px;
+        }
+
+        .msg .sender {
+            font-size: 0.75rem;
+            font-weight: bold;
+            display: block;
+            margin-bottom: 3px;
+            color: #ffd000;
+        }
+        .msg.received .sender {
+            color: #0078FF;
+        }
+
+        /* Chat Input Bar */
+        .chat-input-bar {
+            display: flex;
+            padding: 10px;
+            background: white;
+            border-top: 1px solid #eee;
+            gap: 8px;
+        }
+
+        .chat-input-bar input {
+            margin: 0;
+            flex: 1;
+        }
+
+        .chat-input-bar button {
+            width: auto;
+            padding: 10px 20px;
+        }
+
+        /* Recaptcha Container */
+        #recaptcha-container {
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">Hamviro Community Chat</div>
+
+    <!-- SCREEN 1: Phone Number Input -->
+    <div id="phone-screen" class="screen active">
+        <h3 style="text-align: center; margin-bottom: 15px;">WhatsApp Style Login</h3>
+        <p style="font-size: 0.9rem; color: #666; text-align: center; margin-bottom: 15px;">Apna mobile number darj karein (+923xxxxxxxxx)</p>
+        <input type="tel" id="phoneNumber" placeholder="+923001234567">
+        <div id="recaptcha-container"></div>
+        <button onclick="sendOTP()">Send OTP (Code)</button>
+    </div>
+
+    <!-- SCREEN 2: OTP Verification -->
+    <div id="otp-screen" class="screen">
+        <h3 style="text-align: center; margin-bottom: 15px;">Verify OTP</h3>
+        <p style="font-size: 0.9rem; color: #666; text-align: center; margin-bottom: 15px;">Aapke number par bheja gaya code enter karein</p>
+        <input type="number" id="otpCode" placeholder="6-digit Code">
+        <button onclick="verifyOTP()">Verify & Join Chat</button>
+    </div>
+
+    <!-- SCREEN 3: Real-Time Chat Area -->
+    <div id="chat-screen" class="screen">
+        <div class="messages-area" id="messagesArea">
+            <!-- Messages dynamic load honge -->
+        </div>
+        <div class="chat-input-bar">
+            <input type="text" id="messageInput" placeholder="Message likhein...">
+            <button onclick="sendMessage()">Bheinjein</button>
+        </div>
+    </div>
+</div>
+
+<!-- Firebase SDKs (Moduler / CDN v10) -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, RecaptchaVerifier, signInWithPhoneNumber } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    // 1. APNA FIREBASE CONFIG IDHAR REWRITE KAREIN
+    const firebaseConfig = {
+  apiKey: "AIzaSyChwkPVR930x8X5Eir5QC7m6FL4RG-CDq0",
+  authDomain: "chating-34e2c.firebaseapp.com",
+  projectId: "chating-34e2c",
+  storageBucket: "chating-34e2c.firebasestorage.app",
+  messagingSenderId: "508429499788",
+  appId: "1:508429499788:web:ce99df00741ef4d4dceaa9",
+  measurementId: "G-GM6HSVC3R3"
+};
+
+    // Firebase Init
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let confirmationResult;
+    let currentUserNum = "";
+
+    // Captcha Verifier Setup
+    window.onload = function () {
+        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible'
+        });
+    };
+
+    // OTP Bhejne Ka Function
+    window.sendOTP = function() {
+        const phone = document.getElementById("phoneNumber").value;
+        if (!phone.startsWith("+")) {
+            alert("Please use international format like +923422531403");
+            return;
+        }
+
+        const appVerifier = window.recaptchaVerifier;
+        signInWithPhoneNumber(auth, phone, appVerifier)
+            .then((result) => {
+                confirmationResult = result;
+                currentUserNum = phone;
+                showScreen("otp-screen");
+            }).catch((error) => {
+                alert("Error sending OTP: " + error.message);
+            });
+    }
+
+    // OTP Verify Karne Ka Function
+    window.verifyOTP = function() {
+        const code = document.getElementById("otpCode").value;
+        confirmationResult.confirm(code).then((result) => {
+            showScreen("chat-screen");
+            loadMessages(); // Real-time messages fetch krna
+        }).catch((error) => {
+            alert("Ghalat Code! Dobara koshish karein.");
+        });
+    }
+
+    // Screens Change krna
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    // Msg Send Krna
+    window.sendMessage = async function() {
+        const text = document.getElementById("messageInput").value;
+        if (text.trim() === "") return;
+
+        try {
+            await addDoc(collection(db, "community_messages"), {
+                sender: currentUserNum,
+                message: text,
+                timestamp: serverTimestamp()
+            });
+            document.getElementById("messageInput").value = "";
+        } catch (e) {
+            console.error("Error sending message: ", e);
+        }
+    }
+
+    // Real-Time Messages Load Krna (Firestore Connection)
+    function loadMessages() {
+        const q = query(collection(db, "community_messages"), orderBy("timestamp", "asc"));
+        onSnapshot(q, (snapshot) => {
+            const messagesArea = document.getElementById("messagesArea");
+            messagesArea.innerHTML = "";
+            
+            snapshot.forEach((doc) => {
+                const data = doc.data();
+                const isMe = data.sender === currentUserNum;
+                
+                // Mask Phone Number for Privacy (Takay poora number leak na ho)
+                const maskedSender = data.sender ? data.sender.substring(0, 6) + "xxxx" + data.sender.slice(-2) : "User";
+
+                const msgDiv = document.createElement("div");
+                msgDiv.classList.add("msg", isMe ? "sent" : "received");
+                
+                msgDiv.innerHTML = `
+                    <span class="sender">${isMe ? "Aap" : maskedSender}</span>
+                    ${data.message}
+                `;
+                messagesArea.appendChild(msgDiv);
+            });
+            // Scroll to bottom
+            messagesArea.scrollTop = messagesArea.scrollHeight;
+        });
+    }
+</script>
+</body>
+</html>
